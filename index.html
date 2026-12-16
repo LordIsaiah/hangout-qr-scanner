@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hangout Party Scanner</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+body {
+  background: #081426;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 20px;
+}
+h1 { color: #54b9ff; }
+#reader {
+  width: 100%;
+  max-width: 400px;
+  margin: 20px auto;
+}
+#result {
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 12px;
+  background: #142b45;
+  font-size: 20px;
+}
+</style>
+</head>
+<body>
+
+<h1>HANGOUT PARTY 2026</h1>
+<p>Official Guest Entry Scanner</p>
+
+<div id="reader"></div>
+<div id="result">Camera scanner ready</div>
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbzRfneF62CDgY12U-NwgPa6BIx7YqK_0RwbVV9HBjGjjKsI2jcEADBGep4fuGlKgy-Y/exec";
+
+let busy = false;
+let scanner;
+
+function showResult(data) {
+  const result = document.getElementById("result");
+
+  if (data.success) {
+    result.style.background = "#075b35";
+    result.innerHTML = "✅ " + data.message +
+      "<br>Guest: " + (data.guest || "Name not entered");
+  } else {
+    result.style.background = "#722b32";
+    result.innerHTML = "❌ " + data.message +
+      (data.guest ? "<br>Guest: " + data.guest : "");
+  }
+}
+
+function verifyTicket(raw) {
+  const match = raw.trim().match(/HANGOUT-HP\d{3}-\d{6}/);
+
+  if (!match) {
+    showResult({success:false, message:"INVALID QR CODE"});
+    busy = false;
+    return;
+  }
+
+  const callback = "ticketCallback";
+
+  window[callback] = function(data) {
+    showResult(data);
+    busy = false;
+    delete window[callback];
+  };
+
+  const script = document.createElement("script");
+  script.src = API + "?code=" + encodeURIComponent(match[0]) +
+    "&callback=" + callback;
+
+  script.onerror = function() {
+    showResult({success:false, message:"CONNECTION ERROR"});
+    busy = false;
+    delete window[callback];
+  };
+
+  document.body.appendChild(script);
+}
+
+function onScanSuccess(decodedText) {
+  if (busy) return;
+  busy = true;
+  scanner.pause(true);
+  verifyTicket(decodedText);
+
+  setTimeout(() => {
+    scanner.resume();
+  }, 3000);
+}
+
+scanner = new Html5QrcodeScanner("reader", {
+  fps: 10,
+  qrbox: {width: 250, height: 250}
+});
+
+scanner.render(onScanSuccess);
+</script>
+
+</body>
+</html>
